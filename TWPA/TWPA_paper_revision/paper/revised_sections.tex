@@ -1,0 +1,337 @@
+% =====================================================================
+%  TWPA PAPER - REVISED SECTIONS (paste-ready LaTeX)
+%  Every number below comes from your experiment CSVs (60-round runs).
+%  Format of this file:
+%     % >>> WHERE: <location in your current PDF>
+%     % >>> ACTION: REPLACE / ADD / DELETE
+%  Lines starting with "% TODO" need your input (citations, hardware, names).
+%  Tables are in tables.tex  (\input{tables.tex} or copy each table).
+%  Figures are in figs/*.pdf (vector, ready for \includegraphics).
+%  Extra packages needed: amsmath, graphicx (both already in the IEEE Access template).
+% =====================================================================
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Title (page 1)
+% >>> ACTION: REPLACE
+% ---------------------------------------------------------------------
+\title{Does Loss-Aware Aggregation Protect Rare Attacks Under Differential Privacy?
+An Empirical Study of Federated Intrusion Detection for Vehicular and UAV Networks}
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Header / author block (page 1)
+% >>> ACTION: FIX
+% ---------------------------------------------------------------------
+% 1. Remove "VOLUME 4, 2016" and the empty "Digital Object Identifier" placeholder
+%    (the IEEE Access production team fills these; use the latest template macros).
+% 2. Corresponding author line says "Mohammad Abdussami" but the e-mail is
+%    sultan_khan@srmap.edu.in  -> make name and e-mail match.
+% 3. Add the funding footnote (or "This work received no external funding.").
+% 4. Add author biographies + photos at the end (mandatory for IEEE Access).
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Abstract
+% >>> ACTION: REPLACE ENTIRELY  (old claims "+5.96 pp" and "beats FedAvg" are false)
+% ---------------------------------------------------------------------
+\begin{abstract}
+Federated learning (FL) lets vehicles and unmanned aerial vehicles (UAVs) train intrusion detection systems (IDSs) without pooling raw traffic, and differentially private stochastic gradient descent (DP-SGD) protects the shared updates against reconstruction attacks. DP, however, is known to degrade recall on rare attack classes, and class-aware reweighting of client updates has been proposed as a remedy. We study whether such loss-aware aggregation actually preserves rare-attack detection under a valid privacy guarantee. We formalize Tail-Weighted Private Aggregation (TWPA), which releases Gaussian-noised per-class validation statistics and reweights clients toward under-learned classes, and we give a per-record R\'enyi-filter accounting showing that the naive design (statistics released every round with noise multiplier $s=2$) is infeasible at every budget $\varepsilon\in\{1,2,4,8\}$, while a corrected design ($s=10$, release every 10 rounds, disjoint train/validation accounting) is feasible for $\varepsilon\ge 2$. We then benchmark TWPA against eight baselines on a CAN intrusion dataset and the UAVIDS-2025 dataset over 10 seeds, five privacy budgets, 10--100 clients, Dirichlet, pathological and feature-skew partitions, client dropout and statistics-poisoning attacks (about 4{,}000 training runs). Under Dirichlet label skew ($\alpha_D=0.1$, $\varepsilon=4$), TWPA does not improve worst-class recall over DP-FedAvg (CAN 16.2\% vs.\ 29.4\%; UAV 20.1\% vs.\ 32.0\%), and increasing the tail-weighting factor lowers recall, whereas DP-SCAFFOLD is consistently the strongest private method (51.3\% and 45.1\%). TWPA helps only under pathological label skew on CAN (+10 to +17 percentage points over DP-FedAvg, Holm-corrected $p=0.008$). Gradient clipping alone halves UAV worst-class recall (66.5\% to 33.2\%), and the privatized statistics add under 0.04\% communication per round. These results indicate that drift correction, not loss-aware reweighting, is the more effective lever for rare-attack detection in private federated IDSs. Code and all run logs are released.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Client drift, controller area network (CAN), differential privacy, empirical study, federated learning, intrusion detection, R\'enyi differential privacy, unmanned aerial vehicles (UAVs).
+\end{IEEEkeywords}
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section I, paragraph starting "To address these challenges, this paper introduces TWPA..."
+%            AND subsection I-A "Contributions"  AND  I-B "Paper organization"
+% >>> ACTION: REPLACE all three
+% ---------------------------------------------------------------------
+A natural remedy is to let the server reweight client updates toward classes the global model currently handles worst, using only differentially private per-class statistics. Such loss-aware aggregation is attractive for vehicular and aerial platforms because it adds no local generative model and almost no communication. Whether it actually preserves rare-attack detection once its own statistics are accounted for, and how it compares with drift-correcting and class-aware DP baselines, has not been tested systematically. This paper answers that question. We formalize Tail-Weighted Private Aggregation (TWPA) as a representative loss-aware scheme, repair its privacy accounting, and evaluate it in a controlled, statistically tested benchmark. Fig.~1 contrasts DP-FedAvg with TWPA.
+
+\subsection{Contributions}
+\begin{itemize}
+\item \textbf{Valid accounting for privatized class statistics.} We give a per-record R\'enyi-filter analysis for releasing per-class validation statistics alongside DP-SGD, exploiting the disjointness of training and validation records. We show that releasing statistics every round with $s=2$ is infeasible at every $\varepsilon\in\{1,2,4,8\}$ and identify feasible operating points (Table~\ref{tab:feasibility}).
+\item \textbf{A controlled benchmark.} We compare TWPA with eight baselines (FedAvg, DP-FedAvg, DP-FedAvg with adaptive clipping, DP-FedAvg with focal loss, DP-FedProx, DP-SCAFFOLD, DPSGD-Global-Adapt, DP-qFFL) on CAN and UAV intrusion data, with 10 seeds, paired Wilcoxon tests, Holm correction and effect sizes.
+\item \textbf{Findings.} (i) Loss-aware reweighting does not improve worst-class recall under Dirichlet skew and degrades it as the tail-weighting factor grows; (ii) it helps only under pathological label skew; (iii) DP-SCAFFOLD is the strongest private method across budgets and datasets; (iv) gradient clipping, not noise, causes most of the rare-class loss on UAV data; (v) weight bounds never bind in practice.
+\item \textbf{Robustness and cost.} We quantify the communication and computation overhead of privatized statistics and evaluate a statistics-inflation plus label-flip poisoning attack.
+\item \textbf{Reproducibility.} We release code, configurations and all run logs.
+\end{itemize}
+
+\subsection{Paper Organization}
+Section~II reviews related work. Section~III presents the system and threat model. Section~IV describes TWPA, and Section~V its privacy accounting. Section~VI details the experimental protocol, Section~VII reports and discusses the results, and Section~VIII concludes.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section II-C, append at the end of the subsection
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+Individual (per-record) privacy accounting with R\'enyi filters~\cite{feldman2021renyi} allows adaptively chosen mechanisms while bounding each record's total privacy loss, and builds on R\'enyi differential privacy~\cite{mironov2017renyi}. Adaptive clipping~\cite{andrew2021adaptive} tunes the clipping norm privately from the gradient-norm distribution. DP-FedAvg~\cite{mcmahan2018learning} remains the standard private aggregation baseline.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section II-D, insert after the first sentence ("Recent studies reveal ... [10].")
+% >>> ACTION: ADD (and replace [10] by the original disparate-impact paper)
+% ---------------------------------------------------------------------
+Bagdasaryan \emph{et al.}~\cite{bagdasaryan2019disparate} first showed that DP-SGD reduces accuracy disproportionately on under-represented classes. Class-aware DP training methods counteract this inside the optimizer, either by adjusting per-group clipping~\cite{xu2021removing} or by rescaling all gradients to avoid misalignment (DPSGD-Global-Adapt)~\cite{esipova2023disparate}. In FL, agnostic federated learning~\cite{mohri2019agnostic} and q-FFL~\cite{li2020fair} optimize worst-case or tail client loss, while SCAFFOLD~\cite{karimireddy2020scaffold} corrects client drift under heterogeneous data with control variates. We include representatives of each family as baselines.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Table 1 (related paradigms)
+% >>> ACTION: EDIT two rows, ADD one row
+% ---------------------------------------------------------------------
+% (a) TWPA row, last column: replace "Preserves rare-attack recall under record-level DP
+%     with bounded noise amplification." by
+%     "Evaluated here: helps only under pathological skew; outperformed by drift correction."
+% (b) TWPA row, "Privacy Accounting" column: "Per-record R\'enyi filter (parallel train/validation)".
+% (c) ADD a row before TWPA:
+%  Drift-correcting FL [karimireddy2020scaffold] & DP-SGD (when privatized) & None (control variates) &
+%  Low (2x model state) & Standard RDP & Not class-aware, but corrects heterogeneity-induced drift.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section III-A, end of second paragraph
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+With $K=10$ clients all clients participate in every round; with $K\in\{50,100\}$ a fraction $p=0.2$ is sampled uniformly. Per-class statistics are released only every $R=10$ rounds (Section~IV-C); in other rounds the server reuses the most recent smoothed values.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section III-B, end of second paragraph ("...Section VII-J.")
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+Releasing per-class statistics creates an additional integrity surface: a malicious client may inflate its reported counts or losses to gain aggregation weight. We evaluate this attack empirically in Section~VII-I but do not claim Byzantine robustness.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section III-D, after Eq. (3)
+% >>> ACTION: ADD one sentence
+% ---------------------------------------------------------------------
+This paper does not claim that any single method solves~(3); it measures how well loss-aware aggregation and competing baselines approach it under a common, valid privacy budget.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section IV-C (privatized statistics), end of subsection
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+We use $s=10$ and release statistics only in rounds $t\equiv 1 \pmod{R}$ with $R=10$; Section~V shows that smaller $s$ or per-round release cannot fit any practical budget.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Eq. (7) and the sentence after it
+% >>> ACTION: REPLACE  (weighting by private n_k is an unaccounted release)
+% ---------------------------------------------------------------------
+The aggregation weight of each of the $m$ participating clients mixes uniform weighting with tail relevance through a factor $\lambda\in[0,1]$:
+\begin{equation}
+w_k = (1-\lambda)\,\frac{1}{m} + \lambda\,\frac{r_k}{\sum_j r_j},
+\end{equation}
+after which weights are clipped to $[w_{\min}, w_{\max}]$ with $w_{\max}=3/m$, renormalized, and the global model is updated as $\theta_{t+1}=\theta_t+\eta_g\sum_k w_k\Delta_k$. Uniform base weights are used for all private methods because weighting by the private dataset size $n_k$ would itself leak information outside the accounted mechanisms. Setting $\lambda=0$ recovers DP-FedAvg with uniform weights.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section IV-F (adaptive noise), append
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+The server lowers $\sigma$ only if all remaining rounds, including the remaining statistics releases, still fit the budget at the new noise level; otherwise $\sigma$ is kept. This prevents the filter from halting training early.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: New subsection after IV-F (before "Algorithm Summary")
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+\subsection{Stabilizers}
+Three stabilizers act on privatized outputs only and therefore cost no privacy. (i) \emph{Exponential smoothing:} each client's last released statistics are smoothed as $\bar S_k\leftarrow\beta\bar S_k+(1-\beta)\tilde S_k$ and $\bar N_k\leftarrow\beta\bar N_k+(1-\beta)\tilde N_k$ with $\beta=0.7$; Eq.~(5) uses the smoothed values pooled over all clients that have reported. (ii) \emph{Benign priority floor:} $\pi_0\leftarrow\max(\pi_0,0.05)$ followed by renormalization, so benign traffic is never ignored. (iii) \emph{Warm-up:} $\lambda=0$ during the first 5 rounds, before loss estimates are informative.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Algorithm 2, lines 1-7
+% >>> ACTION: REPLACE with per-record (parallel) filter
+% ---------------------------------------------------------------------
+% (uses the same algorithmic syntax as your template; adapt \STATE/\IF to your package)
+% 1: B <- eps_tot - log(1/delta)/(alpha*-1);  R_tr <- 0;  R_st <- 0;  sigma_1 <- sigma_0
+% 2: for t = 1..T do
+% 3:    c_tr <- RDP_SGM(q, sigma_t, E/q; alpha*)
+% 4:    c_st <- alpha*/s^2  if (t-1) mod R = 0  else 0
+% 5:    if R_tr + c_tr > B  or  R_st + c_st > B then break
+% 6:    R_tr <- R_tr + c_tr;   R_st <- R_st + c_st
+% 7:    broadcast (theta_t, sigma_t); collect Delta_k (and S~_k, N~_k if c_st > 0)
+% 8:    smooth statistics (EMA), apply benign floor; lines 9-16 as before
+% 17-22: noise step as before, but accept sigma_{t+1} only if the remaining rounds fit B
+% Also add sigma_0 choice: sigma_0 is the smallest value such that T*c_tr(sigma_0) <= (1-xi)B
+% with slack xi = 0.15, and alpha* minimizes sigma_0 over a fixed grid, chosen before training.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section V-A, last paragraph ("...charging validation telemetry release cost to every record...")
+%            AND Section V-B (Proposition 1 + proof sketch)
+% >>> ACTION: REPLACE
+% ---------------------------------------------------------------------
+Each statistics release is a Gaussian mechanism on the vector $(S_k,N_k)$ whose $\ell_2$-sensitivity ratio to the noise is $1/s$ in each block; its RDP cost at order $\alpha$ is $\alpha/s^2$.
+
+\subsection{End-to-End Privacy Guarantee}
+\begin{lemma}[Disjoint charging]\label{lem:parallel}
+Let $D_k\cap V_k=\emptyset$. A record $x\in D_k$ influences only the DP-SGD releases $\{\Delta_k^{(t)}\}$, and a record $x\in V_k$ influences only the statistics releases $\{(\tilde S_k^{(t)},\tilde N_k^{(t)})\}$; all other server quantities are post-processing. Hence the individual RDP loss of $x$ at order $\alpha^*$ is $\sum_t c^{(t)}_{\mathrm{tr}}$ if $x\in D_k$ and $\sum_t c^{(t)}_{\mathrm{st}}$ if $x\in V_k$.
+\end{lemma}
+\begin{proof}[Proof sketch]
+The local model used to compute statistics is a function of $\theta_t$ and $D_k$ only, so it does not depend on $V_k$; the statistics depend on $V_k$ through the clipped losses and counts. Conversely, $\Delta_k$ is computed from $D_k$ and public $\theta_t$. Noise multipliers and weights chosen by the server are functions of previously released outputs. The claim follows from the individual-privacy composition of adaptively chosen mechanisms~\cite{feldman2021renyi}.
+\end{proof}
+
+\begin{proposition}[Privacy guarantee]
+With $B=\varepsilon_{\mathrm{tot}}-\log(1/\delta)/(\alpha^*-1)$ and $\alpha^*$ fixed before training, Algorithm~2 satisfies record-level $(\varepsilon_{\mathrm{tot}},\delta)$-DP for every client dataset $D_k\cup V_k$, for any adaptively chosen sequence $\{\sigma_t\}$.
+\end{proposition}
+\begin{proof}[Proof sketch]
+The filter admits a round only if both running totals stay below $B$. The costs $c^{(t)}_{\mathrm{tr}},c^{(t)}_{\mathrm{st}}$ are determined by $\sigma_t$, which is a function of past DP outputs. By Lemma~\ref{lem:parallel} and the R\'enyi filter theorem~\cite{feldman2021renyi}, every record incurs at most $(\alpha^*,B)$-RDP, which converts to $(\varepsilon_{\mathrm{tot}},\delta)$-DP. Server-side priority estimation, smoothing, reweighting and aggregation are post-processing.
+\end{proof}
+% TODO: expand both proof sketches into full proofs (reviewers will check this).
+
+\paragraph*{Feasibility}
+Table~\ref{tab:feasibility} reports the smallest initial noise multiplier admissible for $T=60$ rounds. With the original design ($s=2$, release every round, sequential charging) no plan exists at any $\varepsilon\in\{1,2,4,8\}$: a single release already costs $\alpha^*/4$ RDP, which exceeds the budget after one round at $\varepsilon=4$. With $s=10$ and $R=10$ under disjoint charging, TWPA needs $\sigma_0=4.82$, $2.60$ and $1.51$ at $\varepsilon=2,4,8$, versus $4.46$, $2.43$ and $1.42$ for DP-FedAvg; the gap stems from the fixed order $\alpha^*$ and the 15\% slack reserved for noise decay. No plan exists at $\varepsilon=1$ for methods that release statistics.
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section V-C, end (after Proposition 2)
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+Empirically the bound is loose: across all logged rounds the largest pre-clipping weight was $0.19$, below $w_{\max}=3/K=0.30$, so weight clipping never activated (Fig.~\ref{fig:weights}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_weights.pdf}
+\caption{Distribution of TWPA aggregation weights before clipping (CAN and UAV, 3 seeds, all rounds with $\lambda>0$). No weight reaches $w_{\max}=3/K$, so the bound never binds.}
+\label{fig:weights}
+\end{figure}
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section V-D (overhead)
+% >>> ACTION: REPLACE the numbers
+% ---------------------------------------------------------------------
+Each release adds $2M$ single-precision values: 32 bytes for CAN ($M=4$) and 40 bytes for UAV ($M=5$), against model updates of 8.95~KB and 13.02~KB. With $R=10$ this averages 3.2--4.0 bytes per round ($<0.04\%$ of the update).
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section VI (Experimental Setup) - subsections A, B, C, D, E, F
+% >>> ACTION: REPLACE ENTIRELY
+% ---------------------------------------------------------------------
+\section{Experimental Setup}
+
+\subsection{Datasets and Preprocessing}
+\emph{CAN.} We use the HCRL CAN intrusion dataset~\cite{lee2017otids} % TODO: verify this is the source of CAN_Intrusion_Dataset.csv
+with 4{,}613{,}439 frames in four classes: Normal, DoS, Fuzzy and Impersonation. Each contiguous recording is treated as a session. We form non-overlapping windows of 50 frames with 10 features per frame (eight payload bytes scaled to $[0,1]$, DLC$/8$, and log inter-arrival time); arbitration IDs are excluded. A window is labeled with the attack class if any of its frames is an attack frame. Each session is split chronologically 70/15/15 into training, validation and test windows, giving 64{,}584 / 13{,}840 / 13{,}842 windows. Features are standardized with training statistics.
+
+\emph{UAV.} We use UAVIDS-2025~\cite{uavids2025} % TODO: add the correct citation for UAVIDS-2025
+with 122{,}171 network flows in five classes: Normal, Blackhole, Wormhole, Sybil and Flooding. We drop identifier columns (FlowID, source/destination addresses and ports) because they encode the label, and drop the constant protocol field, leaving 16 numeric features. Data are split 70/15/15 with stratification (85{,}519 / 18{,}326 / 18{,}326 flows) and standardized.
+
+Both datasets are only moderately imbalanced globally (CAN: 51\% normal; UAV: 16--21\% per class). Class rarity in our experiments is therefore produced at the client level by the federated partition, which mirrors deployments where a given vehicle or UAV observes few attack types.
+
+\subsection{Federated Partitioning}
+Training and validation records are partitioned across $K$ clients with the same per-class Dirichlet proportions ($\alpha_D\in\{0.05,0.1,0.5,1.0\}$). In the pathological split every client holds benign traffic and one common attack class, and each of the two rarest attack classes is held by fewer than 20\% of clients. For UAV we also test feature skew, assigning records to clients by $k$-means clustering. Client dropout rates of 10\%, 30\% and 50\% are tested with $K=50$. The default setting is $K=10$, $\alpha_D=0.1$, $\varepsilon=4$.
+
+\subsection{Models}
+CAN uses a 1D-CNN (two convolutional layers with 16 and 32 channels, kernel 3, GroupNorm, global max pooling, linear output); UAV uses an MLP (64--32 hidden units, dropout 0.1). We use GroupNorm instead of BatchNorm because batch statistics mix examples and violate per-example DP-SGD sensitivity.
+
+\subsection{Baselines}
+FedAvg (non-private reference); DP-FedAvg~\cite{mcmahan2018learning}; DP-FedAvg with adaptive clipping~\cite{andrew2021adaptive}; DP-FedAvg with focal loss; DP-FedProx ($\mu=0.01$); DP-SCAFFOLD~\cite{karimireddy2020scaffold}; DPSGD-Global-Adapt~\cite{esipova2023disparate}; DP-qFFL ($q=1$)~\cite{li2020fair}, whose client losses are released through the same privatized-statistics mechanism and charged to the same budget; and TWPA. All private methods use per-example clipping $C=1$, Poisson sampling $q=0.05$, $E=1$ local epoch (20 steps per round), $T=60$ rounds, uniform base weights and identical privacy accounting. Baselines without statistics are calibrated with the optimal R\'enyi order; TWPA and DP-qFFL use a fixed order chosen before training.
+
+\subsection{Hyperparameters and Statistics}
+Local learning rates were selected per method and dataset from $\{0.02,0.05,0.1,0.2\}$ on the validation set with two held-out seeds (equal budget for all methods). Selected values: CAN --- FedAvg 0.2, DP-FedAvg 0.05, DP-FedProx 0.05, DP-SCAFFOLD 0.1, TWPA 0.1; UAV --- 0.2 for all except DPSGD-Global-Adapt (0.05) and focal loss (0.1). TWPA uses $\lambda=0.5$, $\tau=0.5$, $w_{\max}=3/m$, $s=10$, $R=10$, $L_{\max}=2$, $\rho=0.9$, $\gamma=0.02$, $W=5$, $\sigma_{\min}=0.6\sigma_0$, $\beta=0.7$, $\delta=10^{-5}$. Every configuration is run with 10 seeds (5 for the sensitivity and poisoning studies); seeds fix the partition and initialization and are paired across methods. We report mean $\pm$ standard deviation and test differences with the paired Wilcoxon signed-rank test, Holm correction within each dataset and budget, and Cohen's $d_z$.
+
+\subsection{Metrics}
+The primary metric is worst-class recall (WCR), the minimum per-class recall on the test set. We also report macro-F1, false alarm rate (FAR, benign windows flagged as attacks), macro PR-AUC and per-class recall.
+
+\subsection{Implementation}
+Experiments use PyTorch with vectorized per-example gradients and the Opacus RDP accountant for the subsampled Gaussian mechanism.
+% TODO: insert GPU model, CPU, RAM, PyTorch/Opacus versions (e.g., "an NVIDIA RTX xxxx 16 GB GPU, 128 GB RAM, PyTorch 2.11, Opacus 1.6").
+All runs complete the full 60 rounds within budget.
+% DELETE the old sentence claiming Raspberry Pi 4 / Jetson Orin Nano measurements.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section VII (Results) - REPLACE subsections A-J with the following
+% >>> ACTION: REPLACE  (old Tables 4-12 -> new tables in tables.tex)
+% ---------------------------------------------------------------------
+\section{Results and Discussion}
+
+\subsection{Centralized Reference}
+% Keep ONE compact centralized table (your old Tables 2-3 merged, or move to an appendix),
+% but only if it uses the SAME corrected datasets/classes. Otherwise delete it.
+Non-private federated training already reaches 99.6\% worst-class recall on CAN (Table~\ref{tab:main}), so the difficulty studied below stems from partitioning and privacy rather than from the detection task itself.
+
+\subsection{Main Comparison}
+Table~\ref{tab:main} reports the default setting. Non-private FedAvg attains 99.6\% WCR on CAN and 66.5\% on UAV. Among private methods, DP-SCAFFOLD is best on both datasets (CAN 51.3\%, UAV 45.1\%), followed on UAV by DP-FedAvg with adaptive clipping (42.3\%). TWPA reaches 16.2\% on CAN and 20.1\% on UAV, below DP-FedAvg (29.4\% and 32.0\%) and with a higher false alarm rate on CAN (54.8\% vs.\ 31.8\%). DP-qFFL collapses (WCR $\le$6.2\%), likely because its loss-power weights amplify noisy client losses. The large standard deviations on CAN reflect that in some seeds an entire class is never learned.
+
+\input{tables.tex} % or paste tables individually where referenced
+
+\subsection{Privacy--Utility Trade-off}
+Table~\ref{tab:eps} and Fig.~\ref{fig:pu} show WCR across budgets. DP-SCAFFOLD dominates at every finite $\varepsilon$. TWPA trails DP-FedAvg at $\varepsilon=2,4,8$ on both datasets and is infeasible at $\varepsilon=1$. Without noise ($\varepsilon=\infty$, clipping only), TWPA slightly exceeds DP-FedAvg on CAN (87.5\% vs.\ 83.4\%), indicating that the reweighting signal is informative only when the statistics are not noise-dominated.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_privacy_utility.pdf}
+\caption{Worst-class recall versus privacy budget ($K=10$, $\alpha_D=0.1$, 10 seeds). Dashed: non-private FedAvg. TWPA has no feasible plan at $\varepsilon=1$.}
+\label{fig:pu}
+\end{figure*}
+
+\subsection{Clipping Dominates the Rare-Class Loss}
+On UAV, clipping without noise reduces WCR from 66.5\% (FedAvg) to 33.2\% (DP-FedAvg, $\varepsilon=\infty$), while adding noise at $\varepsilon=4$ lowers it only further to 32.0\%. Most of the rare-class penalty therefore originates from per-example clipping rather than from Gaussian noise, which motivates clipping-aware methods over noise scheduling.
+
+\subsection{Per-Class Behavior and Significance}
+Tables~\ref{tab:perclass_can} and~\ref{tab:perclass_uav} give per-class recall; Table~\ref{tab:sig} reports paired tests. TWPA is never significantly better than DP-FedAvg in the default setting; it is significantly worse than DP-SCAFFOLD on UAV at all budgets ($p_{\mathrm{Holm}}=0.014$).
+
+\subsection{Heterogeneity, Scale and Dropout}
+Table~\ref{tab:hetero} and Fig.~\ref{fig:skew} vary the partition. TWPA's only robust gains occur under pathological skew on CAN: +16.4, +13.6 and +10.2 percentage points over DP-FedAvg at $K=10$, 50 and 100 ($p_{\mathrm{Holm}}=0.008$ each). Even there DP-SCAFFOLD is higher (99.0\%, 98.0\%, 96.0\%). Under mild skew ($\alpha_D\ge0.5$) TWPA and DP-FedAvg differ by less than 3 points on CAN. At $K\ge50$ with $\alpha_D\le0.1$ every method falls below 15\% WCR on CAN, so this regime is a stress test rather than a discriminating benchmark. On UAV, pathological and feature-skew partitions show no TWPA advantage.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_skew.pdf}
+\caption{Dirichlet versus pathological label skew at $\varepsilon=4$. Loss-aware weighting helps under pathological skew on CAN but not under Dirichlet skew; drift correction is best in both.}
+\label{fig:skew}
+\end{figure*}
+
+\subsection{Ablation and Sensitivity}
+Table~\ref{tab:ablation} removes one component at a time. Removing tail weighting raises WCR (CAN 16.2\% to 20.6\%; UAV 20.1\% to 22.6\%), and no component yields a significant improvement after Holm correction. Table~\ref{tab:lambda} and Fig.~\ref{fig:lambda} confirm the trend: on CAN WCR decreases monotonically from 11.7\% at $\lambda=0$ to 6.0\% at $\lambda=1$, and results are identical across $w_{\max}$ because the bound never binds (Fig.~\ref{fig:weights}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_lambda.pdf}
+\caption{Worst-class recall versus tail-weighting factor $\lambda$ ($w_{\max}=3/K$, 5 seeds, mean $\pm$ s.e.m.).}
+\label{fig:lambda}
+\end{figure}
+
+\subsection{Why Loss-Aware Weighting Fails Under Dirichlet Skew}
+Under Dirichlet skew a client that holds many samples of a hard class also holds a strongly skewed local objective. Upweighting such clients amplifies their drift away from the global optimum instead of supplying balanced signal, while the noisy statistics re-estimate class priorities only every $R$ rounds. SCAFFOLD's control variates correct exactly this drift, which explains its consistent advantage. Under pathological skew the rare classes are concentrated on few clients whose updates are otherwise diluted; there reweighting supplies missing signal and helps. Learning curves (Fig.~\ref{fig:curves}) show TWPA plateauing after about 40 rounds on CAN while DP-FedAvg and DP-SCAFFOLD keep improving.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_learning_curves.pdf}
+\caption{Test macro-F1 over rounds at $\varepsilon=4$ (mean $\pm$ std over 10 seeds).}
+\label{fig:curves}
+\end{figure*}
+
+\subsection{Statistics Poisoning}
+Table~\ref{tab:poison} evaluates malicious clients that report tenfold inflated counts with maximal loss and flip the rarest class to benign. Inflation gains little weight: malicious clients receive 10.4\% and 20.6\% of the weight when they form 10\% and 20\% of the federation, close to their uniform share. The label-flip component, however, is effective against all methods: at 20\% malicious clients on CAN the attack success rate is 87.0\% for DP-FedAvg and 81.0\% for TWPA. Median-based robust statistics help on CAN at 10\% malicious clients (WCR 34.8\% vs.\ 20.8\%) but hurt on UAV, so they are not a reliable defense.
+
+\subsection{Overhead}
+Table~\ref{tab:overhead} shows that TWPA adds 32--40 bytes per release and about 0.3\% client time (375.8 vs.\ 374.6~ms per round on CAN); peak memory is unchanged.
+
+\subsection{Limitations}
+(i) Training uses $T=60$ rounds; DP-FedAvg on CAN had not fully converged, so absolute values may rise with longer training, although the ordering of methods was stable from round 40 onward. (ii) One dataset per domain is used, and both are only moderately imbalanced globally; rarity is induced by partitioning. (iii) The guarantee is record-level, not client-level. (iv) A loss-threshold membership-inference test gave AUC $\approx0.5$ even for the non-private model and is therefore uninformative; stronger attacks such as LiRA~\cite{carlini2022membership} are left for future work. (v) Overhead was measured on a GPU workstation, not on embedded vehicle or UAV hardware. (vi) DP-qFFL and DPSGD-Global-Adapt are our reimplementations.
+% DELETE: the old Section VII-J text about Raspberry Pi and the old membership-inference claims.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Section VIII (Conclusion)
+% >>> ACTION: REPLACE
+% ---------------------------------------------------------------------
+\section{Conclusion and Future Work}
+We examined whether loss-aware aggregation preserves rare-attack detection in differentially private federated IDSs for vehicular and UAV networks. After correcting the privacy accounting of privatized per-class statistics, which is infeasible in its naive form, we found in a controlled benchmark of about 4{,}000 runs that tail-weighted aggregation does not improve worst-class recall under Dirichlet label skew and degrades as its weighting factor grows, while it helps only under pathological skew. DP-SCAFFOLD was the strongest private method throughout, and per-example clipping, rather than noise, accounted for most of the rare-class loss on UAV data. Privatized statistics are cheap, but their value depends on the heterogeneity regime. Practitioners should start from drift-correcting private aggregation. Future work includes combining loss-aware weighting with control variates, clipping-aware training for rare classes, client-level guarantees, stronger membership-inference audits, and evaluation on embedded hardware and additional datasets.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: Before References
+% >>> ACTION: ADD
+% ---------------------------------------------------------------------
+\section*{Data and Code Availability}
+The code, configurations and all run logs are available at % TODO: GitHub URL + Zenodo DOI
+. The CAN and UAVIDS-2025 datasets are publicly available from their original sources~\cite{lee2017otids,uavids2025}.
+
+
+% ---------------------------------------------------------------------
+% >>> WHERE: References
+% >>> ACTION: FIX + ADD
+% ---------------------------------------------------------------------
+% FIX: reference [28] contains raw HTML ("<span style=...>") - retype it.
+% FIX: most references lack venue and year - complete every entry.
+% ADD the entries in new_references.bib (verify every field before submission).
